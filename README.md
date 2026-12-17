@@ -1,24 +1,23 @@
-
-
 <h1 align="center">wave</h1>
 
 <p align="center">
   A fast, GPU-free terminal wave visualizer written in pure C.<br>
-  Double-buffered rendering · 8 color palettes · fully configurable via CLI.
+  High-DPI Braille &amp; Half-Block rendering · 6 wave geometries · 12 TrueColor palettes · live freeze &amp; timer controls.
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> · 
   <a href="#usage">Usage</a> · 
+  <a href="#patterns">Patterns</a> · 
   <a href="#palettes">Palettes</a> · 
+  <a href="#controls">Controls</a> · 
   <a href="#cli-reference">CLI Reference</a> · 
-  <a href="#how-it-works">How It Works</a> · 
   <a href="#license">License</a>
 </p>
 
 <p align="center">
   <img src="assets/wave.png" alt="wave — terminal wave visualizer" width="700">
-  <img src ="assets/wavecli.png">
+  <img src="assets/wavecli.png" alt="wave — wave rendering preview">
 </p>
 
 ---
@@ -33,14 +32,13 @@ https://github.com/user-attachments/assets/waveshowcase.mp4
 
 ## Features
 
-- **Double-buffered rendering** — Flicker-free output using a single `write()` call per frame.
-- **8 built-in color palettes** — Rainbow, Dracula, Ocean, Fire, Pastel, Neon, Aurora, Matrix.
-- **Dynamic terminal resizing** — Handles `SIGWINCH` to reshape waves on the fly.
-- **Custom glyphs** — Override the default wave characters with any UTF-8 string.
-- **Starfield background** — Subtle randomized dots fill empty space for added depth.
-- **Graceful exit** — Catches `SIGINT`/`SIGTERM` to restore cursor and clean up memory.
-- **Configurable speed, FPS, and wave count** — Tune the animation to your preference.
-- **Zero dependencies** — Only requires a C99 compiler and `libm`.
+- **High-DPI Sub-Cell Rendering** — `braille` (`2×4` dots per cell with energy-weighted caustic glow) and `blocks` (`1×2` half-blocks), plus a depth-buffered `glyph` engine.
+- **Preserves Terminal Transparency** — Empty cells keep your terminal's native background/blur intact.
+- **6 Mathematical Wave Geometries** — `harmonic`, `silk`, `dna`, `lissajous`, `aurora`, and `pulse`, with smart `auto` mode that morphs high wave counts (`-n 50`) into a sculpted 3D silk ribbon instead of noisy overlap.
+- **24-bit TrueColor + 12 Palettes** — Smooth anti-aliased gradients with `--256` fallback when needed.
+- **Interactive Controls, Freeze & Timer** — Freeze/unfreeze, single-step frames, cycle patterns/palettes/renderers live, or auto-exit/freeze with `-t` / `-z` / `--snapshot`.
+- **Flicker-Free & Signal-Safe** — Synchronized terminal updates (`\033[?2026h/l`), alternate screen buffer, SGR state elision, `SIGWINCH` resize, and `SIGTSTP` suspend/resume.
+- **Zero Memory Leaks** — Verified under AddressSanitizer, UndefinedBehaviorSanitizer, and LeakSanitizer (`make test`).
 
 ---
 
@@ -48,9 +46,9 @@ https://github.com/user-attachments/assets/waveshowcase.mp4
 
 ### Prerequisites
 
-- GCC or any C99-compatible compiler
+- GCC or Clang (C11 or later)
 - `make`
-- A terminal with 256-color support (most modern terminals)
+- A terminal with UTF-8 and TrueColor (or 256-color) support
 
 ### Build
 
@@ -61,6 +59,12 @@ make
 ```
 
 This produces the `wave` binary in the project root.
+
+### Test (ASan + UBSan + LSan)
+
+```bash
+make test
+```
 
 ### Install system-wide (optional)
 
@@ -85,34 +89,67 @@ sudo make uninstall
 ## Usage
 
 ```bash
-./wave                     # run with defaults
-./wave --color ocean       # use the ocean palette
-./wave -s 2.0 -f 120      # double speed, 120 FPS
-./wave --char "~" -n 8    # use '~' glyph with 8 waves
+./wave                                  # run with defaults (Braille, harmonic)
+./wave -p classic                       # original v1.0 chunky glyph wave style (alias: old-dna)
+./wave -n 50                            # 50 waves -> auto 3D twisted silk ribbon!
+./wave -p dna -c synthwave              # twin helix with moving base-pair rungs
+./wave -p lissajous -n 25 -c catppuccin # rotating 3D harmonic torus knot
+./wave -p aurora --stars                # northern lights + twinkling starfield
+./wave -t 10                            # auto-stop cleanly after 10 seconds
+./wave -t 3 -z                          # animate 3s then freeze for inspection
+./wave --snapshot -n 50                 # print one static frame and exit
 ```
 
-Press **Ctrl+C** to quit. Resize your terminal window to reshape the waves in real time.
+---
+
+## Patterns
+
+| Pattern | Description |
+|:---|:---|
+| `auto` | `harmonic` for ≤8 waves, `silk` 3D ribbon for ≥9 waves (default) |
+| `classic` | Original v1.0 chunky glyph waves (`█▓░●◆╳◈▪⬡✦`, aliases: `old-dna`, `old`, `retro`, `v1`) |
+| `harmonic` | Interfering sine choirs with braided high-density bands |
+| `silk` | 3D twisting parametric ribbon with caustic folds (`-n 20..100`) |
+| `dna` | Twin opposing helical cables with moving base-pair rungs |
+| `lissajous` | Closed morphing 3D toroidal harmonic knots |
+| `aurora` | Vertically stratified northern-lights curtains |
+| `pulse` | Gaussian-windowed standing & traveling wavepackets |
 
 ---
 
 ## Palettes
 
-| Palette    | Description                                |
-|:-----------|:-------------------------------------------|
-| `rainbow`  | Full spectrum color cycling (default)      |
-| `dracula`  | Purple-tinted dark theme palette           |
-| `ocean`    | Cool blue-green aquatic tones              |
-| `fire`     | Warm red-orange gradient                   |
-| `pastel`   | Soft muted tones                           |
-| `neon`     | High-contrast bright electric colors       |
-| `aurora`   | Green-blue northern lights                 |
-| `matrix`   | Monochrome green                           |
+| Palette | Description |
+|:---|:---|
+| `rainbow` | Full spectrum color cycling (default) |
+| `dracula` | Violet-pink dark theme |
+| `ocean` | Deep aquatic cyan-blue |
+| `fire` | Molten amber-crimson |
+| `pastel` | Soft luminous tones |
+| `neon` | Electric high-contrast |
+| `aurora` | Emerald-violet northern lights |
+| `matrix` | Phosphor emerald green |
+| `catppuccin` | Catppuccin Mocha pastel accents |
+| `synthwave` | Retro magenta-ultraviolet-cyan |
+| `sunset` | Coral, rose & warm gold |
+| `ice` | Glacier cyan & crystalline blue |
 
-Select a palette with the `--color` flag:
+---
 
-```bash
-./wave --color dracula
-```
+## Controls
+
+| Key | Action |
+|:---|:---|
+| `Space` | Freeze / Resume animation |
+| `.` / `,` or `→` / `←` | Step forward / backward 1 frame |
+| `+` / `-` or `↑` / `↓` | Speed up / slow down (`0` resets to `1.0x`) |
+| `]` / `[` | Add / remove waves |
+| `Tab` / `p` (`P`) | Cycle next (previous) pattern |
+| `c` (`C`) | Cycle next (previous) palette |
+| `r` | Cycle renderer (`braille` → `blocks` → `glyph`) |
+| `b` | Toggle persistent twinkling starfield |
+| `h` / `?` | Toggle status HUD bar |
+| `q` / `Esc` / `Ctrl+C` | Quit and restore terminal cleanly |
 
 ---
 
@@ -123,98 +160,38 @@ USAGE
   $ wave [OPTIONS]
 
 OPTIONS
-  -s, --speed  <float>    Speed multiplier              [default: 1.0]
-  -f, --fps    <int>      Target frames per second      [default: 60]
-  -c, --color  <name>     Color palette                 [default: rainbow]
-  -g, --char   <str>      Wave glyph character          [default: auto]
-  -n, --waves  <int>      Number of waves (1–50)        [default: 5]
-  -v, --version           Print version
-  -h, --help              Show help with palette preview
-```
-
-### Examples
-
-```bash
-# Chill slow ocean waves
-./wave --color ocean --speed 0.5 --waves 3
-
-# Intense neon rave
-./wave --color neon --speed 3.0 --fps 144 --waves 12
-
-# Minimal matrix rain style
-./wave --color matrix --char "." --waves 8
-
-# Custom diamond glyphs
-./wave --char "◆" --color aurora
-```
-
----
-
-## How It Works
-
-```
-┌─────────────┐     ┌──────────────┐     ┌────────────┐
-│  CLI Parse  │───🢖 │  Wave Setup  │───🢖 〷 Main Loop 〷
-│  (getopt)   │     │  (generate)  │     │  (render)  │
-└─────────────┘     └──────────────┘     └────────────┘
-                                                   ↯
-                    ┌────────────────────────────┐ │
-                    │        Per Frame           │ │
-                    │  1. Check SIGWINCH resize  │ │
-                    │  2. Clear cell buffer      │⤶
-                    │  3. Plot sine waves        │
-                    │  4. Apply palette colors   │
-                    │  5. Render starfield       │
-                    │  6. write() full frame     │
-                    └────────────────────────────┘
-```
-
-**Key design decisions:**
-
-- **Single-file architecture** — Everything lives in `wave.c` (~690 lines) for simplicity and portability.
-- **No ncurses dependency** — Raw ANSI escape sequences keep the binary small and fast.
-- **256-color cube mapping** — Colors are computed mathematically using sine-based palette functions mapped to the 6×6×6 color cube (indices 16–231).
-- **XorShift RNG** — The starfield uses a fast inline PRNG to avoid the overhead of `rand()`.
-- **Safe memory management** — All allocations go through `xmalloc`/`xcalloc`/`xrealloc` wrappers that abort on failure.
-
----
-
-## Project Structure
-
-```
-wavecli/
-├── wave.c          # Main source — all logic in one file
-├── Makefile        # Build system (gcc, install targets)
-├── LICENSE         # MIT License
-├── README.md       # This file
-└── assets/
-    ├── wave.png          # Screenshot
-    └── waveshowcase.mp4  # Demo video
+  -s, --speed   <float>  Speed multiplier (0.05-20)     [default: 1.0]
+  -f, --fps     <int>    Target FPS (1-240)             [default: 60]
+  -c, --color   <name>   Color palette                  [default: rainbow]
+  -p, --pattern <name>   Wave geometry                  [default: auto]
+  -r, --render  <mode>   braille | blocks | glyph       [default: braille]
+  -g, --char    <str>    Custom glyph (sets glyph mode) [default: auto]
+  -n, --waves   <int>    Number of waves (1-100)        [default: 5]
+  -t, --time    <float>  Auto-stop after N seconds      [default: infinite]
+  -z, --freeze           Start frozen (or freeze at -t) [default: off]
+      --snapshot         Print one static frame & exit
+      --stars            Enable twinkling starfield
+      --hud              Show status bar
+      --256              Force 256-color fallback
+  -v, --version          Print version
+  -h, --help             Show help with palette preview
 ```
 
 ---
 
 ## Makefile Targets
 
-| Target      | Description                                        |
-|:------------|:---------------------------------------------------|
-| `make`      | Build optimized release binary                     |
-| `make debug`| Build with AddressSanitizer + UBSan                | 
+| Target | Description |
+|:---|:---|
+| `make` | Build optimized release binary |
+| `make debug` | Build with AddressSanitizer + UBSan |
+| `make test` | Run C unit tests + PTY E2E tests under ASan + UBSan + LSan |
 | `make install` | Install to `$PREFIX/bin` (default `/usr/local`) |
-| `make uninstall` | Remove installed binary                       |
-| `make clean`| Remove build artifacts                             |
-| `make format`| Format source with `clang-format`                 |
+| `make uninstall` | Remove installed binary |
+| `make clean` | Remove build & test artifacts |
+| `make format` | Format source with `clang-format` |
 
 ---
-
-## Requirements
-
-| Requirement       | Details                                |
-|:------------------|:---------------------------------------|
-| Compiler          | GCC / Clang (C99 or later)             |
-| OS                | Linux, macOS, any POSIX system         |
-| Terminal          | 256-color support, UTF-8 capable       |
-| Libraries         | `libm` (math library, linked via `-lm`)|
 
 ## License
 <sub> MIT License — Copyright (c) 2026 **Aayan~** </sub>
